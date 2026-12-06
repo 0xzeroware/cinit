@@ -1,0 +1,38 @@
+# Maintainer: 0xzeroware <360829333+0xzeroware@users.noreply.github.com>
+#
+# Arch Linux (AUR) package. After tagging a release:
+#   1. set pkgver to the release version
+#   2. run `updpkgsums` to fill in sha256sums
+#   3. run `makepkg --printsrcinfo > .SRCINFO` and push both files to the AUR repository
+pkgname=cinit
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Scaffold C/C++ projects that build without writing a Makefile"
+arch=('any')
+url="https://github.com/0xzeroware/cinit"
+license=('MIT')
+depends=('bash' 'make' 'findutils')
+optdepends=(
+  'clang: C/C++ compiler (preferred)'
+  'gcc: C/C++ compiler'
+  'git: initialize repositories'
+  'gdb: make debug'
+  'valgrind: make memcheck'
+  'clang-tools-extra: make lint (clang-tidy)'
+  'cmake: --cmake projects'
+  'pkgconf: --pkg and templates'
+  'inotify-tools: faster make watch'
+)
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP') # replace with the real checksum (updpkgsums) before publishing
+
+check() {
+  cd "$pkgname-$pkgver"
+  bash -n cinit
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make install PREFIX=/usr DESTDIR="$pkgdir"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

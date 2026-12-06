@@ -1,0 +1,44 @@
+name: Release
+
+# Push a tag such as v0.1.0 (matching CINIT_VERSION in ./cinit) to publish a release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the tag matches CINIT_VERSION
+        run: |
+          version=$(make -s version)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match CINIT_VERSION=$version in ./cinit" >&2
+            exit 1
+          fi
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang clang-format clang-tidy valgrind cmake ninja-build pkg-config
+          sudo sysctl -w vm.mmap_rnd_bits=28
+
+      - name: Run tests
+        run: make test
+
+      - name: Build the Debian package
+        run: make deb
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "cinit ${GITHUB_REF_NAME#v}" \
+            --generate-notes \
+            cinit install.sh dist/cinit_*_all.deb

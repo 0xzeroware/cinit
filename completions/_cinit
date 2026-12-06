@@ -1,0 +1,32 @@
+#compdef cinit
+# zsh completion for cinit
+# Installed to ~/.local/share/zsh/site-functions/_cinit by `make install`;
+# that directory must be in $fpath before compinit runs.
+
+_cinit_pkgs() {
+  local -a pkgs
+  pkgs=(${(f)"$(pkg-config --list-package-names 2>/dev/null)"})
+  _describe -t packages 'pkg-config package' pkgs
+}
+
+_arguments -s \
+  '(- *)'{-h,--help}'[show help]' \
+  '(- *)--version[show the version]' \
+  '(- *)--update[refresh the Makefile of an existing project]::project directory:_directories' \
+  '(--cpp --c++)--c[C project (default)]' \
+  '(--c --c++)--cpp[C++ project]' \
+  '(--c --cpp)--c++[C++ project]' \
+  '--std[language standard]:standard:(c99 c11 c17 c23 gnu99 gnu11 gnu17 gnu23 c++11 c++14 c++17 c++20 c++23 gnu++17 gnu++20 gnu++23)' \
+  '--type[project type]:type:(app static shared header-only)' \
+  '--template[starter code for apps]:template:(cli ncurses sdl)' \
+  '(--no-tests)--tests[add tests/ with a minimal test helper]' \
+  '(--tests)--no-tests[do not add tests]' \
+  '*'{-l,--lib}'[link a library]:library:' \
+  '*--pkg[use a pkg-config package]:package:_cinit_pkgs' \
+  '--cs50[link the CS50 library]' \
+  '--here[initialize the current directory]' \
+  '--cmake[also generate CMakeLists.txt]' \
+  '--no-git[do not initialize a git repository]' \
+  '--no-vscode[do not create .vscode/]' \
+  '--no-config[ignore the config file]' \
+  '1:project name:_directories'

@@ -1,0 +1,16 @@
+Package: cinit
+Version: @VERSION@
+Architecture: all
+Maintainer: 0xzeroware <360829333+0xzeroware@users.noreply.github.com>
+Depends: bash (>= 4.4), make, findutils
+Recommends: clang | gcc, git
+Suggests: gdb, valgrind, clang-format, clang-tidy, cmake, pkg-config, inotify-tools
+Section: devel
+Priority: optional
+Homepage: https://github.com/0xzeroware/cinit
+Description: scaffold C/C++ projects that build without writing a Makefile
+ cinit creates ready-to-build C and C++ projects (applications, static,
+ shared and header-only libraries) with a generic Makefile that finds
+ sources automatically, tracks header dependencies and enables sanitizers
+ in debug builds. Generated projects include run, test, debug, watch,
+ memcheck, coverage, lint, format and install targets.

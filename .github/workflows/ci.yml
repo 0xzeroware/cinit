@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, ${{ matrix.compiler }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+        compiler: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang clang-format clang-tidy valgrind gdb cmake ninja-build pkg-config \
+            libncurses-dev libsdl2-dev zsh
+
+      # Newer runner kernels use more ASLR bits than older sanitizer runtimes support
+      - name: Make AddressSanitizer work on the runner kernel
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+
+      - name: Run tests
+        env:
+          CC: ${{ matrix.compiler == 'gcc' && 'gcc' || 'clang' }}
+          CXX: ${{ matrix.compiler == 'gcc' && 'g++' || 'clang++' }}
+        run: make test
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install zsh
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zsh
+      - name: shellcheck and zsh syntax
+        run: make lint
+
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Debian package
+        run: make deb
+      - name: Install it and smoke test
+        run: |
+          sudo apt-get install -y ./dist/cinit_*_all.deb
+          cinit --version
+          cd "$RUNNER_TEMP" && cinit smoke --tests && cd smoke && make test
