@@ -444,6 +444,27 @@ repo_install_destdir() {
     && [[ -x $WORK/repo-destdir/usr/bin/cinit && -f $WORK/repo-destdir/usr/share/zsh/site-functions/_cinit ]]
 }
 
+# ---------------------------------------------------------------- VS Code
+vscode_cpp_properties() {
+  "$CINIT" vs_c --cs50 && "$CINIT" vs_cpp --cpp --std gnu++17 \
+    && grep -qF 'workspaceFolder}/include"' vs_c/.vscode/c_cpp_properties.json \
+    && grep -q '"cStandard": "c17"' vs_c/.vscode/c_cpp_properties.json \
+    && grep -q '"cppStandard": "gnu++17"' vs_cpp/.vscode/c_cpp_properties.json \
+    && grep -q '"compilerPath": "/' vs_c/.vscode/c_cpp_properties.json \
+    && grep -q 'ms-vscode.cpptools' vs_c/.vscode/extensions.json
+}
+
+vscode_json_valid() {
+  local f
+  for f in vs_c/.vscode/*.json vs_cpp/.vscode/*.json; do python3 -m json.tool "$f" >/dev/null || return 1; done
+}
+
+update_adds_vscode_files() {
+  rm vs_c/.vscode/c_cpp_properties.json vs_c/.vscode/extensions.json \
+    && "$CINIT" --update vs_c | grep 'Added vs_c/.vscode/c_cpp_properties.json' \
+    && [[ -f vs_c/.vscode/extensions.json ]]
+}
+
 # ---------------------------------------------------------------- run
 expect_success "default C project builds and runs"   default_c
 expect_success "C++ project builds and runs"         cpp_project
@@ -539,6 +560,10 @@ needs zsh "zsh completion syntax"                   zsh_completion_syntax
 needs curl "install.sh installs cinit"              install_script
 needs dpkg-deb "make deb builds a package"          deb_package
 expect_success "repo make install honors DESTDIR"   repo_install_destdir
+
+expect_success "VS Code C/C++ IntelliSense config"  vscode_cpp_properties
+needs python3 "generated .vscode JSON is valid"     vscode_json_valid
+expect_success "--update adds missing VS Code files" update_adds_vscode_files
 
 expect_failure "invalid --type is rejected"          "$CINIT" bad0 --type exe
 expect_failure "--template with a library is rejected" "$CINIT" bad5 --type static --template cli

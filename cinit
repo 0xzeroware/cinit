@@ -618,6 +618,43 @@ EOF
   printf '%s\n' "$text"
 }
 
+# .vscode/c_cpp_properties.json for the Microsoft C/C++ extension, which does
+# not read compile_flags.txt. Uses $cstd, $cxxstd and $pkgs.
+vscode_cpp_properties() {
+  local compiler mode arch c cx includes flag
+  compiler=$(command -v clang || command -v gcc || echo /usr/bin/cc)
+  case $(uname -m) in aarch64|arm64) arch=arm64 ;; *) arch=x64 ;; esac
+  if [[ $compiler == *clang* ]]; then mode="linux-clang-$arch"; else mode="linux-gcc-$arch"; fi
+  read -r -a c <<<"$(cmake_std "$cstd")"
+  read -r -a cx <<<"$(cmake_std "$cxxstd")"
+  # shellcheck disable=SC2016 # VS Code variables, not shell expansions
+  includes='"${workspaceFolder}/include", "${workspaceFolder}/tests"'
+  if (( ${#pkgs[@]} )) && command -v pkg-config >/dev/null; then
+    for flag in $(pkg-config --cflags-only-I "${pkgs[@]}" 2>/dev/null); do includes+=", \"${flag#-I}\""; done
+  fi
+  if [[ ${c[1]} == ON ]]; then c[0]="gnu${c[0]}"; else c[0]="c${c[0]}"; fi
+  if [[ ${cx[1]} == ON ]]; then cx[0]="gnu++${cx[0]}"; else cx[0]="c++${cx[0]}"; fi
+  cat <<EOF
+{
+    "configurations": [
+        {
+            "name": "Linux",
+            "includePath": [$includes],
+            "compilerPath": "$compiler",
+            "cStandard": "${c[0]}",
+            "cppStandard": "${cx[0]}",
+            "intelliSenseMode": "$mode"
+        }
+    ],
+    "version": 4
+}
+EOF
+}
+
+vscode_extensions() {
+  printf '%s\n' '{' '    "recommendations": ["ms-vscode.cpptools"]' '}'
+}
+
 # ================================================================ --update
 
 update_project() {
@@ -637,6 +674,21 @@ update_project() {
     cat "$new" > "$mf"
     rm -f "$new"
     echo "Updated $mf to cinit $CINIT_VERSION (previous version saved as $mf.bak)"
+  fi
+
+  # VS Code files introduced by newer versions of cinit
+  if [[ -d $dir/.vscode ]]; then
+    cstd=$(sed -n 's/^CSTD *:= *//p' "$mf"); cstd=${cstd:-c17}
+    cxxstd=$(sed -n 's/^CXXSTD *:= *//p' "$mf"); cxxstd=${cxxstd:-c++20}
+    read -r -a pkgs <<<"$(sed -n 's/^PKGS *:= *//p' "$mf")"
+    if [[ ! -e $dir/.vscode/c_cpp_properties.json ]]; then
+      vscode_cpp_properties > "$dir/.vscode/c_cpp_properties.json"
+      echo "Added $dir/.vscode/c_cpp_properties.json"
+    fi
+    if [[ ! -e $dir/.vscode/extensions.json ]]; then
+      vscode_extensions > "$dir/.vscode/extensions.json"
+      echo "Added $dir/.vscode/extensions.json"
+    fi
   fi
 
   # Config files introduced by newer versions of cinit
@@ -1385,6 +1437,8 @@ EOF
 EOF
 )
   printf '%s\n' "${launch//@PROGRAM@/$program}" > .vscode/launch.json
+  vscode_cpp_properties > .vscode/c_cpp_properties.json
+  vscode_extensions > .vscode/extensions.json
 
   if (( cmake )); then
     # shellcheck disable=SC2016
